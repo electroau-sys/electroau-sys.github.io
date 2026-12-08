@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0b">
+<link rel="icon" href="data:,">
+<title>Fast Pass Live</title>
+<meta name="description" content="Live time trials, heats, standings and feature lineup. Speed gets you in, passing gets you to the front.">
+<style>
+  :root { --bg:#0b0b0b; --panel:#161616; --panel2:#202020; --line:#3a3220; --gold:#d4af37; --gold2:#f2cf6b; --text:#f5f2ea; --muted:#b8b2a6; --good:#3ddc84; --bad:#e05a4f; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; -webkit-text-size-adjust:100%; }
+  main { max-width:720px; margin:0 auto; padding:12px 12px 40px; }
+  header { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:8px 0 10px; border-bottom:2px solid var(--gold); }
+  .brand { font-weight:900; letter-spacing:.08em; color:var(--gold); font-size:20px; }
+  .brand span { color:var(--text); }
+  .live { margin-left:auto; display:flex; align-items:center; gap:6px; font-size:13px; color:var(--muted); }
+  .dot { width:10px; height:10px; border-radius:50%; background:var(--muted); }
+  .dot.on { background:var(--good); box-shadow:0 0 8px var(--good); } .dot.off { background:var(--bad); }
+  h1 { font-size:22px; margin:12px 0 2px; } .sub { color:var(--muted); font-size:14px; }
+  .tag { display:inline-block; border:1px solid var(--gold); color:var(--gold); border-radius:4px; font-size:12px; padding:0 6px; margin-left:6px; vertical-align:middle; }
+  .banner { margin:12px 0; padding:12px 14px; border-radius:12px; background:linear-gradient(180deg,#2a2210,#161616); border:1px solid var(--gold); }
+  .banner b { display:block; color:var(--gold2); font-size:18px; } .banner .note { margin-top:4px; font-weight:700; }
+  .motto { color:var(--gold); font-weight:700; margin:8px 0 4px; }
+  .tabs { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; }
+  .tabs button { flex:1 1 auto; min-width:90px; background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:999px; padding:8px 12px; font:inherit; font-size:14px; cursor:pointer; }
+  .tabs button.sel { background:var(--gold); color:#000; border-color:var(--gold); font-weight:800; }
+  section { margin:18px 0; } h2 { font-size:15px; text-transform:uppercase; letter-spacing:.08em; color:var(--gold); margin:0 0 8px; border-bottom:1px solid var(--line); padding-bottom:4px; }
+  h3 { font-size:14px; color:var(--muted); margin:12px 0 6px; font-weight:700; }
+  .tw { overflow-x:auto; -webkit-overflow-scrolling:touch; border:1px solid var(--line); border-radius:10px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th { text-align:left; color:var(--muted); font-weight:600; background:var(--panel); padding:6px 8px; white-space:nowrap; }
+  td { padding:6px 8px; border-top:1px solid #262116; } td.n, th.n { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  tr:nth-child(even) td { background:#121212; }
+  .good { color:var(--good); font-weight:700; } .gold { color:var(--gold); font-weight:700; } .muted { color:var(--muted); }
+  p.note { color:var(--muted); font-size:14px; margin:8px 0; }
+  .bar { display:flex; align-items:center; gap:8px; margin:6px 0; font-size:14px; } .bar .lbl { flex:0 0 46%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .bar .trk { flex:1; background:var(--panel2); border-radius:6px; height:18px; } .bar .fill { background:var(--gold); height:100%; border-radius:6px; }
+  .bar .val { flex:0 0 auto; color:var(--gold2); font-weight:700; }
+  .spons { display:grid; gap:8px; } .spon { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .spon .k { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; } .spon .v { font-weight:800; color:var(--gold2); }
+  footer { margin-top:28px; color:var(--muted); font-size:13px; border-top:1px solid var(--line); padding-top:10px; }
+  .empty { padding:30px 0; text-align:center; color:var(--muted); }
+</style>
+</head>
+<body>
+<main id="app"><div class="empty">Loading live results&hellip;</div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+<script>
+(function () {
+  "use strict";
+  // Public, read-only values: the anon key can only read published events (row level security).
+  var SUPABASE_URL = "https://wdndwyuewrldrlnhjjwu.supabase.co";
+  var ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndkbmR3eXVld3JsZHJsbmhqand1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1MjA5MjcsImV4cCI6MjExMjA5NjkyN30.6t5wvF9R9vB_19-uwG0aUwiDa0G5DYQJzu4jFVbs5K4";
+  var app = document.getElementById("app");
+  if (!window.supabase) { app.innerHTML = '<div class="empty">Could not load. Check your connection and refresh.</div>'; return; }
+  var sb = window.supabase.createClient(SUPABASE_URL, ANON_KEY, { auth: { persistSession: false } });
+  var slug = new URLSearchParams(location.search).get("e");
+  var S = { event: null, classes: [], snaps: {}, cls: null, heat: {}, view: "total", conn: "connecting", updated: null, channel: null };
+
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function ord(n) { var s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+  function drv(r) { return "#" + esc(r.num) + " " + esc(r.driver); }
+  function gain(g) { return g > 0 ? "+" + g : String(g); }
+  function snap(k, p) { var c = S.snaps[k]; return c ? c[p] : null; }
+  function table(cols, rows, numFrom) {
+    var h = '<div class="tw"><table><thead><tr>' + cols.map(function (c, i) { return '<th' + (i >= numFrom ? ' class="n"' : "") + ">" + esc(c) + "</th>"; }).join("") + "</tr></thead><tbody>";
+    h += rows.map(function (r) { return "<tr>" + r.map(function (c, i) { return "<td" + (i >= numFrom ? ' class="n"' : "") + ">" + c + "</td>"; }).join("") + "</tr>"; }).join("");
+    return h + "</tbody></table></div>";
+  }
+  function tabs(id, opts, sel) {
+    return '<div class="tabs" data-tabs="' + id + '">' + opts.map(function (o) { return '<button data-v="' + esc(o[0]) + '"' + (o[0] === sel ? ' class="sel"' : "") + ">" + esc(o[1]) + "</button>"; }).join("") + "</div>";
+  }
+
+  function render() {
+    var e = S.event;
+    if (!e) { app.innerHTML = header() + '<div class="empty">No live event right now. Check back on race night.</div>' + footer(); return; }
+    var cls = S.classes.slice().sort(function (a, b) { return a.sort - b.sort; });
+    if (!S.cls || !cls.some(function (c) { return c.class_key === S.cls; })) S.cls = cls.length ? cls[0].class_key : null;
+    var st = snap("", "status") || {}, sp = snap("", "sponsors") || {};
+    var h = header();
+    h += "<h1>" + esc(e.name) + (e.demo ? '<span class="tag">Demo &middot; sample data</span>' : "") + "</h1>";
+    var meta = [e.track, e.event_date ? new Date(e.event_date + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : ""].filter(Boolean);
+    if (meta.length) h += '<div class="sub">' + esc(meta.join(" \u00b7 ")) + "</div>";
+    if (st.lead || st.text || st.note) h += '<div class="banner"><b>' + esc(st.lead || "") + "</b>" + esc(st.text || "") + (st.note ? '<div class="note">' + esc(st.note) + "</div>" : "") + "</div>";
+    h += '<div class="motto">Speed gets you in. Passing gets you to the front.</div>';
+    if (cls.length > 1) h += tabs("cls", cls.map(function (c) { return [c.class_key, c.name]; }), S.cls);
+    var c = cls.filter(function (x) { return x.class_key === S.cls; })[0];
+    if (c) h += classView(c);
+    h += sponsors(sp, c);
+    h += footer();
+    app.innerHTML = h;
+  }
+
+  function header() {
+    var t = S.conn === "live" ? "Live" : S.conn === "connecting" ? "Connecting\u2026" : "Reconnecting\u2026";
+    var u = S.updated ? " \u00b7 updated " + S.updated.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+    return '<header><div class="brand">FAST PASS <span>LIVE</span></div><div class="live"><span class="dot ' + (S.conn === "live" ? "on" : S.conn === "connecting" ? "" : "off") + '"></span>' + esc(t + u) + "</div></header>";
+  }
+  function footer() {
+    return "<footer>Live results from the Fast Pass scoring app. This page updates by itself as lineups and results come in." +
+      (S.event && S.event.demo ? " This is a demo event with made-up drivers and sample data." : "") + "</footer>";
+  }
+
+  function classView(c) {
+    var k = c.class_key, i = c.info || {}, h = "";
+    var bits = [i.cars + " cars", i.heats + " heats", i.dash ? "dash" : "no dash"];
+    if (i.bMains) bits.push(i.bMains === 1 ? "B-Main" : i.bMains + " B-Mains");
+    h += '<p class="note">' + esc(c.name) + ": " + esc(bits.join(" \u00b7 ")) + "</p>";
+
+    var tt = snap(k, "tt");
+    if (tt && tt.rows && tt.rows.length) {
+      h += "<section><h2>Time trials</h2>" + table(["Driver", "Time", "Overall", "Heat group"], tt.rows.map(function (r) {
+        return [drv(r) + (r.quick ? ' <span class="gold">\u2605</span>' : ""), esc(r.time), ord(r.ovr), r.grp ? "H" + r.grp + " \u00b7 " + ord(r.grpRank) : ""];
+      }), 1);
+      var gs = Number(i.groupStep || 5), os = Number(i.overallStep || 1);
+      h += '<p class="note">\u2605 marks the quick timer of each heat group. Time trial points run ' + esc(i.scale || "") + ": the quickest in a heat group earns 100 and each spot back is worth " + gs + " fewer. Across the whole field the quickest earns 100 and each spot back is worth " + os + " fewer. Fast cars are never held back and nothing is handicapped.</p></section>";
+    }
+
+    var hs = snap(k, "heats");
+    if (hs && hs.heats && hs.heats.length) {
+      var sel = S.heat[k] || hs.heats[0].g;
+      if (!hs.heats.some(function (x) { return x.g === sel; })) sel = hs.heats[0].g;
+      var ht = hs.heats.filter(function (x) { return x.g === sel; })[0];
+      h += "<section><h2>Heats</h2>" + (hs.heats.length > 1 ? tabs("heat", hs.heats.map(function (x) { return [String(x.g), "Heat " + x.g]; }), String(sel)) : "");
+      if (ht.lineup) {
+        h += "<h3>Heat " + ht.g + " starting lineup</h3>" + table(["Start", "Driver", "Time", "Note"], ht.lineup.map(function (r) {
+          return [String(r.start), drv(r), esc(r.time), r.quick ? '<span class="gold">Quick timer</span>' : r.rear ? "Rear" : ""];
+        }), 9);
+        h += '<p class="note">' + (ht.rear >= 2
+          ? "Full invert of time. With 25 or more cars, the two slowest time trialers start at the rear, with the quick timer just ahead of them."
+          : "Full invert of time. With 24 cars or fewer, the slowest time trialer starts at the rear, with the quick timer just ahead of that car.") +
+          " The quick timer has to pass cars to move up. Heat groups are random.</p>";
+      }
+      if (ht.results) {
+        h += "<h3>Heat " + ht.g + " finish</h3>" + table(["Fin", "Driver", "Start (gain)", "Pts"], ht.results.map(function (r) {
+          var g = r.start + " (" + gain(r.gain) + ")";
+          return [String(r.finish), drv(r) + (r.quick ? ' <span class="gold">\u2605</span>' : ""), r.gain >= 3 ? '<span class="good">' + g + "</span>" : g, String(r.pts)];
+        }), 3);
+        var q = ht.results.filter(function (r) { return r.quick; })[0];
+        if (q) h += '<p class="note">Quick timer ' + drv(q) + " started " + ord(q.start) + ", finished " + ord(q.finish) + " and earned " + q.pts + " heat points.</p>";
+      }
+      h += "</section>";
+      var movers = [];
+      hs.heats.forEach(function (x) { (x.results || []).forEach(function (r) { if (r.gain > 0) movers.push({ r: r, g: x.g }); }); });
+      movers.sort(function (a, b) { return b.r.gain - a.r.gain; });
+      movers = movers.slice(0, 5);
+      if (movers.length) {
+        var mx = movers[0].r.gain;
+        h += "<section><h2>Biggest movers</h2>" + movers.map(function (m) {
+          return '<div class="bar"><div class="lbl">' + drv(m.r) + ' <span class="muted">H' + m.g + '</span></div><div class="trk"><div class="fill" style="width:' + Math.round(100 * m.r.gain / mx) + '%"></div></div><div class="val">+' + m.r.gain + "</div></div>";
+        }).join("") + "</section>";
+      }
+    }
+
+    var sd = snap(k, "standings");
+    if (sd && sd.rows && sd.rows.length) {
+      var opts = sd.stage === "tt" ? [["total", "Points"], ["split", "Time trial split"]] : [["total", "Total"], ["split", "Time trial split"], ["race", "Race points"]];
+      var v = opts.some(function (o) { return o[0] === S.view; }) ? S.view : "total";
+      h += "<section><h2>Points standings</h2>" + tabs("view", opts, v);
+      var showDash = i.dash && sd.stage === "dash";
+      if (v === "total") h += table(["Driver", sd.stage === "tt" ? "Points" : "Total"], sd.rows.map(function (r) { return [r.pos + ". " + drv(r), esc(r.total)]; }), 1);
+      else if (v === "split") h += table(["Driver", "Heat group", "Overall"], sd.rows.map(function (r) { return [r.pos + ". " + drv(r), esc(r.ttg), esc(r.tto)]; }), 1);
+      else h += table(showDash ? ["Driver", "Heat", "Dash"] : ["Driver", "Heat"], sd.rows.map(function (r) { return showDash ? [r.pos + ". " + drv(r), String(r.heat), String(r.dash)] : [r.pos + ". " + drv(r), String(r.heat)]; }), 1);
+      h += '<p class="note">Time trial points reward speed. Heat' + (i.dash ? " and dash" : "") + " points reward passing.</p></section>";
+    }
+
+    var d = snap(k, "dash");
+    if (d && d.lineup) {
+      h += '<section><h2>Dash</h2><p class="note">Dash lineup: the top ' + d.lineup.length + " on time trial plus heat points, full invert. The best car starts at the rear and has to pass to the front.</p>";
+      h += table(["Start", "Driver", "Points in"], d.lineup.map(function (r) { return [String(r.start), drv(r), esc(r.pts)]; }), 2);
+      if (d.results) h += "<h3>Dash finish</h3>" + table(["Fin", "Driver", "Start (gain)", "Pts"], d.results.map(function (r) {
+        var g = r.start + " (" + gain(r.gain) + ")"; return [String(r.finish), drv(r), r.gain >= 3 ? '<span class="good">' + g + "</span>" : g, String(r.pts)];
+      }), 3);
+      h += "</section>";
+    }
+
+    var b = snap(k, "bmain");
+    if (b && b.mains && b.mains.length) {
+      h += '<section><h2>B-Main</h2><p class="note">The feature holds ' + esc(i.featureSize) + ". The top " + esc(i.direct) + " on total points are in. The rest run the B-Main, and the top " + esc(b.transfers) + " transfer to the back of the feature.</p>";
+      b.mains.forEach(function (m) {
+        var t = b.mains.length > 1 ? "B-Main " + m.b : "B-Main";
+        h += "<h3>" + t + " lineup</h3>" + table(["Start", "Driver", "Points"], m.lineup.map(function (r) { return [String(r.start), drv(r), esc(r.pts)]; }), 2);
+        if (m.results) h += "<h3>" + t + " finish</h3>" + table(["Fin", "Driver", "Start (gain)", "Result"], m.results.map(function (r) {
+          return [String(r.finish), drv(r), r.start + " (" + gain(r.gain) + ")", r.transfer ? '<span class="good">Transfers</span>' : "Done"];
+        }), 9);
+      });
+      h += "</section>";
+    }
+
+    var f = snap(k, "feature");
+    if (f && f.lineup) {
+      h += '<section><h2>Feature</h2><p class="note">' + (i.dash ? "Feature lines up on total points: time trial plus heat plus dash." : "Feature lines up on total points: time trial plus heat.") +
+        (i.bMains ? " B-Main transfers start at the back." : "") + "</p>";
+      h += "<h3>Feature lineup</h3>" + table(["Start", "Driver", "Total", "In via"], f.lineup.map(function (r) { return [String(r.start), drv(r), esc(r.total), esc(r.via)]; }), 2);
+      if (f.results) h += "<h3>Feature finish</h3>" + table(["Fin", "Driver", "Start (gain)"], f.results.map(function (r) {
+        var g = r.start + " (" + gain(r.gain) + ")"; return [String(r.finish), drv(r), r.gain >= 3 ? '<span class="good">' + g + "</span>" : g];
+      }), 2);
+      h += "</section>";
+    }
+    return h;
+  }
+
+  function sponsors(sp, c) {
+    var items = [];
+    if (sp && sp.track) items.push(["Track sponsor", sp.track]);
+    if (sp && sp.classes && c) sp.classes.forEach(function (x) { if (x.class_key === c.class_key) items.push([x["class"] + " sponsor", x]); });
+    if (!items.length) return "";
+    return '<section><h2>Sponsors</h2><div class="spons">' + items.map(function (it) {
+      return '<div class="spon"><div class="k">' + esc(it[0]) + '</div><div class="v">' + esc(it[1].name) + "</div>" + (it[1].line ? "<div>" + esc(it[1].line) + "</div>" : "") + "</div>";
+    }).join("") + "</div></section>";
+  }
+
+  app.addEventListener("click", function (ev) {
+    var btn = ev.target.closest("button[data-v]"); if (!btn) return;
+    var t = btn.parentNode.getAttribute("data-tabs"), v = btn.getAttribute("data-v");
+    if (t === "cls") S.cls = v; else if (t === "heat") S.heat[S.cls] = Number(v); else if (t === "view") S.view = v;
+    render();
+  });
+
+  function putSnap(r) { (S.snaps[r.class_key] = S.snaps[r.class_key] || {})[r.portion] = r.data; }
+
+  async function loadAll() {
+    var q = sb.from("events").select("id,slug,name,track,event_date,demo,updated_at").eq("published", true);
+    q = slug ? q.eq("slug", slug) : q.order("updated_at", { ascending: false });
+    var er = await q.limit(1);
+    if (er.error) throw er.error;
+    var ev = er.data && er.data[0];
+    if (!ev) { S.event = null; render(); return null; }
+    var r = await Promise.all([
+      sb.from("classes").select("class_key,name,sort,info").eq("event_id", ev.id),
+      sb.from("snapshots").select("class_key,portion,data,updated_at").eq("event_id", ev.id)]);
+    if (r[0].error) throw r[0].error; if (r[1].error) throw r[1].error;
+    S.event = ev; S.classes = r[0].data; S.snaps = {};
+    r[1].data.forEach(putSnap);
+    var last = r[1].data.reduce(function (m, x) { return x.updated_at > m ? x.updated_at : m; }, ev.updated_at);
+    S.updated = last ? new Date(last) : null;
+    render();
+    return ev;
+  }
+
+  function subscribe(ev) {
+    if (S.channel) { sb.removeChannel(S.channel); S.channel = null; }
+    var f = "event_id=eq." + ev.id;
+    S.channel = sb.channel("fp-" + ev.id)
+      .on("postgres_changes", { event: "*", schema: "public", table: "snapshots", filter: f }, function (p) {
+        if (p.eventType === "DELETE") { loadAll(); return; }
+        putSnap(p.new); S.updated = new Date(); render();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "classes", filter: f }, function () { loadAll(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "events", filter: "id=eq." + ev.id }, function (p) {
+        if (p.eventType === "UPDATE" && p.new && p.new.published === false) { S.event = null; render(); return; }
+        loadAll();
+      })
+      .subscribe(function (status) {
+        S.conn = status === "SUBSCRIBED" ? "live" : status === "CLOSED" || status === "CHANNEL_ERROR" || status === "TIMED_OUT" ? "down" : "connecting";
+        if (status === "SUBSCRIBED") loadAll(); // catch anything missed while connecting
+        render();
+      });
+  }
+
+  async function start() {
+    try {
+      var ev = await loadAll();
+      if (ev) subscribe(ev); else { S.conn = "live"; render(); }
+    } catch (e) {
+      S.conn = "down"; render();
+      setTimeout(start, 10000);
+    }
+  }
+  // Phones pause background tabs: refresh when the page comes back, and every minute as a safety net.
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) start(); });
+  setInterval(function () { if (!document.hidden && S.event) loadAll().catch(function () {}); }, 60000);
+  window.__fp = S;
+  start();
+})();
+</script>
+</body>
+</html>
+

@@ -118,7 +118,7 @@
         return [drv(r) + (r.quick ? ' <span class="gold">\u2605</span>' : ""), esc(r.time), ord(r.ovr), r.grp ? "H" + r.grp + " \u00b7 " + ord(r.grpRank) : ""];
       }), 1);
       var gs = Number(i.groupStep || 5), os = Number(i.overallStep || 1);
-      h += '<p class="note">\u2605 marks the quick timer of each heat group. Time trial points run ' + esc(i.scale || "") + ": the quickest in a heat group earns 80 and each spot back is worth " + gs + " fewer. Across the whole field the quickest earns 80 and each spot back is worth " + os + " fewer. Fast cars are never held back and nothing is handicapped.</p></section>";
+      h += '<p class="note">\u2605 marks the quick timer of each heat group. Time trial points run ' + esc(i.scale || "") + ": the quickest in a heat group earns 70 and each spot back is worth " + gs + " fewer. Across the whole field the quickest earns 70 and each spot back is worth " + os + " fewer. Fast cars are never held back and nothing is handicapped.</p></section>";
     }
 
     var hs = snap(k, "heats");
